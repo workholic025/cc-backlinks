@@ -1,0 +1,17 @@
+# Virtual environment & Python cache
+venv/
+__pycache__/
+*.pyc
+
+# Huge Common Crawl raw & parquet databases (GitHub 100 MB limit)
+raw/
+db/
+tmp/
+results/
+
+# Secrets & local env
+.env
+*.sqlite
+*.db
+*.parquet
+*.gz

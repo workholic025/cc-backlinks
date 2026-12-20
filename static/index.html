@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backlink Explorer — Full Graph, CSV Imports &amp; Live Links</title>
+  <style>
+    :root {
+      --bg: #0b1120; --surface: #111827; --surface-2: #172033; --hover: #1e293b;
+      --border: #243248; --text: #e5edf9; --muted: #93a4be;
+      --accent: #4f8cff; --accent-2: #7c5cff;
+      --green: #10b981; --green-bg: rgba(16,185,129,.14);
+      --amber: #f59e0b; --amber-bg: rgba(245,158,11,.14);
+      --red: #ef4444; --red-bg: rgba(239,68,68,.14);
+      --purple: #a78bfa; --purple-bg: rgba(167,139,250,.14);
+      --track: #223047; --shadow: 0 8px 26px rgba(0,0,0,.32);
+    }
+    [data-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #f8fafc; --hover: #f1f5f9;
+      --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
+      --accent: #2563eb; --accent-2: #7c3aed;
+      --green: #059669; --green-bg: rgba(5,150,105,.11);
+      --amber: #d97706; --amber-bg: rgba(217,119,6,.12);
+      --red: #dc2626; --red-bg: rgba(220,38,38,.11);
+      --purple: #7c3aed; --purple-bg: rgba(124,58,237,.11);
+      --track: #e2e8f0; --shadow: 0 4px 18px rgba(15,23,42,.06);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); font-feature-settings: "tnum" 1; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 18px 22px 48px; }
+
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 16px; }
+    .brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .brand .sub { font-size: 12px; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.green { background: var(--green); box-shadow: 0 0 0 3px var(--green-bg); }
+    .dot.amber { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); }
+    .dot.red { background: var(--red); box-shadow: 0 0 0 3px var(--red-bg); }
+
+    .btn-ghost { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .btn-ghost:hover { background: var(--hover); }
+    .btn-ghost.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 16px; box-shadow: var(--shadow); }
+    .search-card { margin-bottom: 13px; }
+    .search-row { display: grid; grid-template-columns: 1fr 165px 140px 115px 115px; gap: 9px; }
+    @media (max-width: 980px) { .search-row { grid-template-columns: 1fr 1fr; } }
+    .input, .select { width: 100%; height: 40px; padding: 0 12px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 9px; font-size: 13.5px; outline: none; }
+    .input:focus, .select:focus { border-color: var(--accent); }
+    .btn-primary { height: 40px; border: none; border-radius: 9px; cursor: pointer; font-size: 13.5px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+    .btn-primary:disabled { opacity: .6; cursor: wait; }
+
+    .quick-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 3px 9px; border-radius: 999px; font-size: 11.5px; cursor: pointer; }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    .notice { display: none; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; margin-bottom: 13px; border: 1px solid var(--border); }
+    .notice.show { display: block; }
+    .notice.ok { background: var(--green-bg); border-color: rgba(16,185,129,.35); }
+    .notice.warn { background: var(--amber-bg); border-color: rgba(245,158,11,.35); }
+    .notice.err { background: var(--red-bg); border-color: rgba(239,68,68,.38); }
+
+    .inline-info { display: none; font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; margin-bottom: 11px; }
+    .inline-info.show { display: block; }
+
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 15px; overflow-x: auto; }
+    .tab-btn { background: transparent; border: none; color: var(--muted); padding: 10px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .cbadge { margin-left: 5px; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 15px; }
+    @media (max-width: 980px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .kpi-val { font-size: 27px; font-weight: 800; margin: 4px 0 2px; line-height: 1.1; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); }
+    .delta { font-size: 12px; font-weight: 700; margin-left: 5px; }
+    .delta.up { color: var(--green); }
+    .delta.down { color: var(--red); }
+
+    .ring { width: 58px; height: 58px; position: relative; flex-shrink: 0; }
+    .ring svg { width: 58px; height: 58px; transform: rotate(-90deg); }
+    .ring-text { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+
+    .tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-right: 3px; }
+    .tag.green { background: var(--green-bg); color: var(--green); }
+    .tag.amber { background: var(--amber-bg); color: var(--amber); }
+    .tag.red { background: var(--red-bg); color: var(--red); }
+    .tag.blue { background: rgba(79,140,255,.16); color: var(--accent); }
+    .tag.purple { background: var(--purple-bg); color: var(--purple); }
+    .tag.muted { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-bottom: 15px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 11px; flex-wrap: wrap; }
+    .card-title { font-size: 14px; font-weight: 700; margin: 0; }
+    .card-meta { font-size: 11.5px; color: var(--muted); }
+
+    .bar-row { display: grid; grid-template-columns: 82px 1fr 60px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+    .bar-track { height: 9px; background: var(--track); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; }
+    .bar-fill.green { background: var(--green); }
+    .bar-val { text-align: right; color: var(--muted); font-weight: 600; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 11px; }
+    .toolbar .input, .toolbar .select { height: 35px; font-size: 12.5px; width: auto; min-width: 130px; }
+    .toolbar .input.search { flex: 1; min-width: 190px; }
+    .btn-sm { height: 35px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+    .btn-sm:hover { background: var(--hover); text-decoration: none; }
+    .btn-sm.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-sm.danger { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+    .btn-sm:disabled { opacity: .55; cursor: not-allowed; }
+    .row-actions { display: flex; gap: 5px; flex-wrap: nowrap; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    thead th { text-align: left; padding: 9px 11px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody td { padding: 9px 11px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--hover); }
+
+    .dom-name { font-weight: 700; word-break: break-word; }
+    .dom-sub { font-size: 11.5px; color: var(--muted); max-width: 340px; word-break: break-all; margin-top: 2px; }
+    .anchor-txt { font-weight: 600; max-width: 260px; word-break: break-word; }
+    .target-txt { font-size: 11.5px; color: var(--green); max-width: 280px; word-break: break-all; margin-top: 2px; }
+    .muted-note { font-size: 11.5px; color: var(--muted); max-width: 260px; }
+    .empty-box { text-align: center; padding: 30px 18px; color: var(--muted); border: 1px dashed var(--border); border-radius: 11px; background: var(--surface-2); font-size: 13px; }
+    .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 11px; font-size: 12px; color: var(--muted); flex-wrap: wrap; gap: 8px; }
+
+    /* Modal */
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.62); z-index: 99; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+    .verify-progress { display: none; align-items: center; gap: 10px; margin-bottom: 10px; background: var(--surface-2); border: 1px solid var(--border); padding: 8px 12px; border-radius: 9px; font-size: 12px; }
+    .verify-progress.show { display: flex; }
+    .verify-track { flex: 1; height: 7px; background: var(--track); border-radius: 99px; overflow: hidden; }
+    .verify-fill { height: 100%; background: var(--green); width: 0%; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">B</div>
+        <div>
+          <h1>Backlink Explorer</h1>
+          <div class="sub">1.66B Common Crawl Graph + Page-Level CSV Imports (Ahrefs / Semrush / GSC) + Live Verifier</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="pill"><span class="dot" id="healthDot"></span><span id="healthText">Checking engine...</span></div>
+        <button type="button" class="btn-ghost accent" id="openImportBtn">+ Import CSV / Snapshot</button>
+        <button type="button" class="btn-ghost" id="themeBtn">Light Mode</button>
+      </div>
+    </div>
+
+    <div class="card search-card">
+      <form id="searchForm" class="search-row" autocomplete="off">
+        <input id="domainInput" class="input" type="text" value="rankorra.com" placeholder="Enter any website (e.g. rankorra.com, github.com, wikipedia.org)" autocomplete="off" required />
+        <select id="sourceSelect" class="select">
+          <option value="auto" selected>Source: Auto</option>
+          <option value="cc">Common Crawl (1.66B Free)</option>
+          <option value="import">Imported CSV</option>
+          <option value="dfs_live">DataForSEO Live API</option>
+          <option value="dfs_sandbox">DataForSEO Sandbox</option>
+        </select>
+        <select id="scopeSelect" class="select">
+          <option value="exact">Exact domain</option>
+          <option value="subdomains">Include subdomains</option>
+        </select>
+        <select id="limitSelect" class="select">
+          <option value="500">Top 500</option>
+          <option value="1500" selected>Top 1,500</option>
+          <option value="5000">Top 5,000</option>
+          <option value="10000">Top 10,000</option>
+        </select>
+        <button id="analyzeBtn" class="btn-primary" type="submit">Analyze</button>
+      </form>
+      <div class="quick-row">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span>Try:</span>
+          <button type="button" class="chip" data-dom="rankorra.com">rankorra.com</button>
+          <button type="button" class="chip" data-dom="github.com">github.com</button>
+          <button type="button" class="chip" data-dom="wikipedia.org">wikipedia.org</button>
+          <button type="button" class="chip" data-dom="google.com">google.com</button>
+        </div>
+        <span id="sourceHint">Auto picks imported CSV for a domain if available, else free 1.66B Common Crawl</span>
+      </div>
+    </div>
+
+    <div id="noticeBox" class="notice"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="backlinks">Backlinks <span class="cbadge" id="tabBlCount">0</span></button>
+      <button class="tab-btn" data-tab="domains">Referring Domains <span class="cbadge" id="tabDomCount">0</span></button>
+      <button class="tab-btn" data-tab="anchors">Anchors <span class="cbadge" id="tabAncCount">0</span></button>
+      <button class="tab-btn" data-tab="snapshots">Saved Benchmarks <span class="cbadge" id="tabSnapCount">0</span></button>
+    </div>
+
+    <!-- TAB 1: Overview -->
+    <div id="tab-overview" class="tab-pane active">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div>
+            <div class="kpi-label" id="kpiScoreLabel">Authority / DR</div>
+            <div class="kpi-val" id="kpiScoreVal">—</div>
+            <div class="kpi-sub" id="kpiScoreSub">Analyze a site to view</div>
+          </div>
+          <div class="ring">
+            <svg viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--track)" stroke-width="6"></circle>
+              <circle id="ringScore" cx="32" cy="32" r="26" fill="none" stroke="var(--purple)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+            </svg>
+            <div class="ring-text" id="ringScoreText">—</div>
+          </div>
+        </div>
+
+        <div class="card kpi-card">
+          <div>
+            <div class="kpi-label">Referring Domains</div>
+            <div class="kpi-val" id="kpiRefVal">0<span class="delta" id="kpiRefDelta"></span></div>
+            <div class="kpi-sub" id="kpiRefSub">Unique linking domains</div>
+          </div>
+        </div>
+
+        <div class="card kpi-card">
+          <div>
+            <div class="kpi-label">Total Backlinks</div>
+            <div class="kpi-val" id="kpiBlVal">—<span class="delta" id="kpiBlDelta"></span></div>
+            <div class="kpi-sub" id="kpiBlSub">Import CSV or verify live</div>
+          </div>
+          <div class="ring">
+            <svg viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="var(--track)" stroke-width="6"></circle>
+              <circle id="ringDf" cx="32" cy="32" r="26" fill="none" stroke="var(--green)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+            </svg>
+            <div class="ring-text" id="ringDfText">—</div>
+          </div>
+        </div>
+
+        <div class="card kpi-card">
+          <div>
+            <div class="kpi-label">Data Source &amp; Speed</div>
+            <div class="kpi-val" style="font-size:21px;" id="kpiSrcVal">—</div>
+            <div class="kpi-sub" id="kpiSrcSub">Local engine ready</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title" id="scaleTitle">Referring Domain Scale</h3>
+            <span class="card-meta" id="scaleMeta">0 rows</span>
+          </div>
+          <div id="scaleBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Top Referring TLDs</h3>
+            <span class="card-meta">From loaded domains</span>
+          </div>
+          <div id="tldBars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Backlinks &amp; Referring Domains Preview</h3>
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+            <button type="button" class="btn-sm accent" id="quickVerifyBtn" disabled>Verify Top 25 Live</button>
+            <button type="button" class="btn-sm" id="gotoBacklinksBtn">Open Backlinks Tab →</button>
+          </div>
+        </div>
+        <div id="overviewPreviewWrap"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Backlinks (Auto-populates from CSV/API OR all loaded Common Crawl referring domains) -->
+    <div id="tab-backlinks" class="tab-pane">
+      <div class="card">
+        <div class="toolbar">
+          <input id="blFilterInput" class="input search" type="search" name="bl_table_filter" autocomplete="off" placeholder="Filter rows below (not site search)..." />
+          <select id="blTypeFilter" class="select">
+            <option value="">All statuses / types</option>
+            <option value="verified_live">Live / page-level links</option>
+            <option value="dofollow">Dofollow</option>
+            <option value="nofollow">Nofollow</option>
+            <option value="ugc">UGC</option>
+            <option value="sponsored">Sponsored</option>
+            <option value="not_on_homepage">Not on homepage</option>
+            <option value="unchecked">Unchecked (domain graph)</option>
+            <option value="error">Error / Blocked</option>
+          </select>
+          <select id="blSortSelect" class="select">
+            <option value="score_desc">Score High → Low</option>
+            <option value="hosts_desc">Hosts High → Low</option>
+            <option value="domain_asc">Domain A → Z</option>
+            <option value="live_first">Live Verified First</option>
+          </select>
+          <button type="button" class="btn-sm accent" id="blVerifyBtn" disabled>Verify Page 25</button>
+          <button type="button" class="btn-sm danger" id="blStopVerifyBtn" style="display:none;">Stop</button>
+          <button type="button" class="btn-sm" id="blExportBtn" disabled>Export Backlinks CSV</button>
+        </div>
+        <div id="blInfoBanner" class="inline-info"></div>
+        <div id="blVerifyProgress" class="verify-progress">
+          <strong id="blVpLabel">Checking live HTML...</strong>
+          <div class="verify-track"><div id="blVpFill" class="verify-fill"></div></div>
+          <span id="blVpCount">0/0</span>
+        </div>
+        <div id="blTableWrap"></div>
+        <div class="pager" id="blPager">
+          <span id="blPagerInfo">0 rows</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn-sm" id="blPrevBtn" disabled>← Prev</button>
+            <span id="blPageLabel">Page 1 of 1</span>
+            <button type="button" class="btn-sm" id="blNextBtn" disabled>Next →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Referring Domains -->
+    <div id="tab-domains" class="tab-pane">
+      <div class="card">
+        <div class="toolbar">
+          <input id="domFilterInput" class="input search" type="search" name="dom_table_filter" autocomplete="off" placeholder="Filter domain or live page title..." />
+          <select id="tldFilter" class="select"><option value="">All TLDs</option></select>
+          <select id="sortSelect" class="select">
+            <option value="score_desc">Score High → Low</option>
+            <option value="hosts_desc">Hosts / Links High → Low</option>
+            <option value="domain_asc">Domain A → Z</option>
+          </select>
+          <button type="button" class="btn-sm accent" id="verifyPageBtn" disabled>Verify Visible 25</button>
+          <button type="button" class="btn-sm danger" id="stopVerifyBtn" style="display:none;">Stop</button>
+          <button type="button" class="btn-sm" id="copyUrlsBtn" disabled>Copy URLs</button>
+          <button type="button" class="btn-sm" id="exportServerBtn" disabled>Server CSV</button>
+        </div>
+        <div id="verifyProgress" class="verify-progress">
+          <strong id="vpLabel">Checking live HTML...</strong>
+          <div class="verify-track"><div id="vpFill" class="verify-fill"></div></div>
+          <span id="vpCount">0/0</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th id="thDomScore">Score</th><th>Referring Domain</th>
+                <th id="thDomVol">Hosts / Links</th><th>TLD</th><th>Live Status</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="domainsTbody"><tr><td colspan="7" style="text-align:center; padding:28px; color:var(--muted);">Analyze a website above.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="pagerInfo">0 rows</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn-sm" id="prevPageBtn" disabled>← Prev</button>
+            <span id="pageLabel">Page 1 of 1</span>
+            <button type="button" class="btn-sm" id="nextPageBtn" disabled>Next →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: Anchors -->
+    <div id="tab-anchors" class="tab-pane">
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Anchor Text Distribution</h3>
+          <span class="card-meta">From imported CSV, DataForSEO API, or live homepage verification</span>
+        </div>
+        <div id="anchorsWrap"></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: Saved Benchmarks & Imports -->
+    <div id="tab-snapshots" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Saved Benchmark Snapshots (Ahrefs / Semrush / Manual)</h3>
+            <button type="button" class="btn-sm accent" id="snapModalBtn2">+ Add Snapshot</button>
+          </div>
+          <div id="snapshotsWrap"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 class="card-title">Imported CSV Files for This Domain</h3>
+          </div>
+          <div id="importsWrap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import CSV / Manual Snapshot Modal -->
+  <div class="modal-bg" id="importModal">
+    <div class="modal">
+      <div class="card-head">
+        <h3 class="card-title">Import Real Backlinks CSV or Save Benchmark Snapshot</h3>
+        <button type="button" class="btn-ghost" id="closeModalBtn">Close</button>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+        Export from <strong>Ahrefs Free / SEO Toolbar</strong>, <strong>Semrush</strong>, <strong>Google Search Console</strong>, or <strong>Bing Webmaster Tools</strong> and upload here — auto-detects UTF-8/UTF-16 TSV/CSV headers and stores locally in SQLite.
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Target Domain</label>
+          <input id="impDomain" class="input" type="text" placeholder="rankorra.com" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label>CSV Source</label>
+          <select id="impSource" class="select">
+            <option value="auto">Auto-detect</option>
+            <option value="ahrefs">Ahrefs CSV/TSV</option>
+            <option value="semrush">Semrush CSV</option>
+            <option value="gsc">Google Search Console CSV</option>
+            <option value="bing">Bing Webmaster CSV</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>Upload CSV / TSV File (max 15 MB)</label>
+        <input id="impFile" class="input" type="file" accept=".csv,.tsv,.txt" style="padding-top:8px;" />
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button type="button" class="btn-primary" id="doImportBtn" style="padding:0 18px;">Import CSV Now</button>
+        <span id="impMsg" style="font-size:12px; color:var(--muted); align-self:center;"></span>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+
+      <div style="font-size:13px; font-weight:700; margin-bottom:4px;">Or Log Headline Benchmark Snapshot (for real +% Trend Tracking)</div>
+      <div style="font-size:11.5px; color:var(--muted);">Record exact numbers you checked in Ahrefs / Semrush (e.g., DR 18, Backlinks 2900, 6% dofollow, Ref Domains 411) so future entries automatically show real +% / -% deltas.</div>
+      <div class="form-grid">
+        <div class="field"><label>Provider</label><select id="snProvider" class="select"><option>Ahrefs</option><option>Semrush</option><option>GSC</option><option>Manual</option></select></div>
+        <div class="field"><label>Date</label><input id="snDate" class="input" type="date" /></div>
+        <div class="field"><label>DR / Authority Score</label><input id="snDr" class="input" type="number" min="0" max="100" placeholder="e.g. 18" /></div>
+        <div class="field"><label>UR (URL Rating)</label><input id="snUr" class="input" type="number" min="0" max="100" placeholder="optional" /></div>
+        <div class="field"><label>Referring Domains</label><input id="snRef" class="input" type="number" min="0" placeholder="e.g. 727 or 411" /></div>
+        <div class="field"><label>Total Backlinks</label><input id="snBl" class="input" type="number" min="0" placeholder="e.g. 2900 or 3900" /></div>
+        <div class="field"><label>Dofollow %</label><input id="snDf" class="input" type="number" step="0.1" min="0" max="100" placeholder="e.g. 6" /></div>
+        <div class="field"><label>Notes</label><input id="snNotes" class="input" type="text" placeholder="Optional note" /></div>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button type="button" class="btn-primary" id="doSnapBtn" style="padding:0 18px;">Save Snapshot</button>
+        <span id="snMsg" style="font-size:12px; color:var(--muted); align-self:center;"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PAGE_SIZE = 50;
+    const CIRC = 2 * Math.PI * 26;
+    const REAL_LINK_TYPES = new Set(["dofollow", "nofollow", "ugc", "sponsored"]);
+
+    let rawData = null;
+    let verifyMap = {};
+    let blFiltered = [];
+    let blPage = 1;
+    let filteredDoms = [];
+    let currentPage = 1;
+    let verifyAbort = null;
+    let isVerifying = false;
+
+    const el = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    const safeUrl = (u) => { try { const p = new URL(u); return (p.protocol==="https:"||p.protocol==="http:") ? p.href : "#"; } catch { return "#"; } };
+    const fmt = (n) => Number(n || 0).toLocaleString("en-IN");
+    const fmtC = (n) => { const v = Number(n||0); return v>=1e9?(v/1e9).toFixed(2)+"B":v>=1e6?(v/1e6).toFixed(1)+"M":v>=1e3?(v/1e3).toFixed(1)+"K":String(v); };
+    const csvSafe = (v) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(s)?"'"+s:s).replace(/"/g,'""')}"`; };
+
+    function setRing(cid, tid, pct, txt) {
+      const c = el(cid), t = el(tid);
+      if (pct === null || pct === undefined || Number.isNaN(pct)) {
+        c.style.strokeDashoffset = String(CIRC); t.textContent = "—"; return;
+      }
+      c.style.strokeDashoffset = String(CIRC * (1 - Math.max(0, Math.min(100, pct)) / 100));
+      t.textContent = txt ?? String(Math.round(pct));
+    }
+
+    function notice(kind, html) {
+      const b = el("noticeBox");
+      b.className = html ? `notice show ${kind}` : "notice";
+      b.innerHTML = html || "";
+    }
+
+    function deltaHtml(val) {
+      if (val === null || val === undefined) return "";
+      const cls = val >= 0 ? "up" : "down";
+      const sign = val > 0 ? "+" : "";
+      return `<span class="delta ${cls}">${sign}${val}%</span>`;
+    }
+
+    function linkBadge(lt, code) {
+      const c = code ? `<span class="tag muted">${esc(code)}</span>` : "";
+      if (lt === "dofollow") return `${c}<span class="tag green">DF</span>`;
+      if (lt === "nofollow") return `${c}<span class="tag amber">NF</span>`;
+      if (lt === "ugc") return `${c}<span class="tag purple">UGC</span>`;
+      if (lt === "sponsored") return `${c}<span class="tag red">SPONS</span>`;
+      if (lt === "not_on_homepage") return `${c}<span class="tag muted">INNER PAGE</span>`;
+      if (lt === "error" || lt === "unreachable") return `${c}<span class="tag red">${code ? "ERR" : "BLOCKED"}</span>`;
+      return `${c}<span class="tag muted">UNCHECKED</span>`;
+    }
+
+    function isDomainGraphMode() {
+      return rawData && (rawData.mode === "buckets" || rawData.mode === "demo");
+    }
+
+    function setVerifyProgress(show, label, done, total) {
+      const pct = total > 0 ? (done / total * 100).toFixed(0) : "0";
+      ["verifyProgress", "blVerifyProgress"].forEach(id => el(id).classList.toggle("show", show));
+      if (show) {
+        el("vpLabel").textContent = label; el("blVpLabel").textContent = label;
+        el("vpCount").textContent = `${done}/${total}`; el("blVpCount").textContent = `${done}/${total}`;
+        el("vpFill").style.width = `${pct}%`; el("blVpFill").style.width = `${pct}%`;
+      }
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
+    }
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    el("gotoBacklinksBtn").addEventListener("click", () => switchTab("backlinks"));
+
+    el("themeBtn").addEventListener("click", () => {
+      const light = document.documentElement.getAttribute("data-theme") === "light";
+      if (light) { document.documentElement.removeAttribute("data-theme"); el("themeBtn").textContent = "Light Mode"; }
+      else { document.documentElement.setAttribute("data-theme", "light"); el("themeBtn").textContent = "Dark Mode"; }
+    });
+
+    const openModal = () => {
+      el("impDomain").value = el("domainInput").value.trim();
+      el("snDate").value = new Date().toISOString().slice(0, 10);
+      el("impMsg").textContent = ""; el("snMsg").textContent = "";
+      el("importModal").classList.add("open");
+    };
+    el("openImportBtn").addEventListener("click", openModal);
+    el("snapModalBtn2").addEventListener("click", openModal);
+    el("closeModalBtn").addEventListener("click", () => el("importModal").classList.remove("open"));
+
+    async function readFileSmart(file) {
+      const buf = await file.arrayBuffer();
+      const u = new Uint8Array(buf);
+      let enc = "utf-8";
+      if (u.length >= 2 && u[0] === 0xFF && u[1] === 0xFE) enc = "utf-16le";
+      else if (u.length >= 2 && u[0] === 0xFE && u[1] === 0xFF) enc = "utf-16be";
+      return new TextDecoder(enc).decode(buf);
+    }
+
+    el("doImportBtn").addEventListener("click", async () => {
+      const file = el("impFile").files[0];
+      const domain = el("impDomain").value.trim();
+      if (!domain || !file) { el("impMsg").textContent = "Enter domain and select a CSV file."; return; }
+      if (file.size > 15 * 1024 * 1024) { el("impMsg").textContent = "File exceeds 15 MB."; return; }
+      el("impMsg").textContent = "Uploading & parsing...";
+      try {
+        const csv_text = await readFileSmart(file);
+        const res = await fetch("/api/import", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ domain, source_hint: el("impSource").value, filename: file.name, csv_text }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Import failed");
+        el("impMsg").textContent = `Saved ${data.row_count} backlinks (${data.ref_domains} domains)!`;
+        el("importModal").classList.remove("open");
+        el("sourceSelect").value = "auto";
+        await loadHealth();
+        await runSearch(domain);
+        switchTab("backlinks");
+      } catch (e) { el("impMsg").textContent = e.message; }
+    });
+
+    el("doSnapBtn").addEventListener("click", async () => {
+      const domain = el("impDomain").value.trim();
+      if (!domain) { el("snMsg").textContent = "Enter target domain."; return; }
+      const n = (id) => { const v = el(id).value.trim(); return v === "" ? null : Number(v); };
+      try {
+        const res = await fetch("/api/snapshot", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain, provider: el("snProvider").value, recorded_at: el("snDate").value,
+            dr: n("snDr"), ur: n("snUr"), referring_domains: n("snRef"),
+            total_backlinks: n("snBl"), dofollow_pct: n("snDf"), notes: el("snNotes").value.trim(),
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || "Save failed");
+        el("importModal").classList.remove("open");
+        await loadHealth();
+        await runSearch(domain);
+        switchTab("snapshots");
+      } catch (e) { el("snMsg").textContent = e.message; }
+    });
+
+    async function loadHealth() {
+      try {
+        const h = await (await fetch("/api/health")).json();
+        const dot = el("healthDot");
+        if (h.mode === "buckets") {
+          dot.className = "dot green";
+          el("healthText").textContent = `Full Graph • ${fmtC(h.total_domains)} domains • ${fmtC(h.total_edges)} edges`;
+        } else if (h.mode === "demo") {
+          dot.className = "dot amber";
+          el("healthText").textContent = `Demo Slice • ${fmtC(h.total_edges)} edges`;
+        } else {
+          dot.className = "dot red";
+          el("healthText").textContent = `Graph missing • ${h.saved_imports || 0} CSV imports`;
+        }
+      } catch {
+        el("healthDot").className = "dot red";
+        el("healthText").textContent = "Server offline";
+      }
+    }
+
+    function allBacklinksCombined() {
+      if (!rawData) return [];
+      const base = rawData.backlinks || [];
+      if (base.length) {
+        return base.map(b => ({
+          ...b,
+          score: b.dr ?? 0,
+          score_type: b.source && b.source.toLowerCase().includes("ahrefs") ? "DR" : "AS",
+          num_hosts: 0,
+          note: "",
+          is_domain_only: false,
+        }));
+      }
+      // Auto-map all loaded Common Crawl referring domains into Backlinks tab, enriched by live checks
+      return (rawData.rows || []).map(r => {
+        const v = verifyMap[r.domain];
+        const isLive = v && v.status === "live";
+        return {
+          domain_from: r.domain,
+          url_from: v?.verified_url || r.url,
+          page_title: v?.page_title || r.domain,
+          url_to: isLive ? (v.target_url || "") : "",
+          anchor: isLive ? (v.anchor_text || "(image / empty)") : "",
+          link_type: isLive ? (v.link_type || "dofollow") : (v ? v.status : "unchecked"),
+          dr: null,
+          ur: null,
+          score: r.score ?? 0,
+          score_type: r.score_type || "HS",
+          num_hosts: r.num_hosts || 0,
+          pr_pos: r.pr_pos,
+          tld: r.tld || "",
+          http_status: v?.http_status || 0,
+          first_seen: "",
+          last_seen: "",
+          source: isLive ? "Live HTML Check" : rawData.source,
+          note: v?.note || "",
+          is_domain_only: !isLive,
+        };
+      });
+    }
+
+    function renderBars(id, items, cls = "") {
+      if (!items.length) { el(id).innerHTML = `<div style="color:var(--muted);font-size:12px;">No data yet.</div>`; return; }
+      const max = Math.max(1, ...items.map(i => i.value));
+      el(id).innerHTML = items.map(i => `
+        <div class="bar-row">
+          <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(i.label)}</div>
+          <div class="bar-track"><div class="bar-fill ${cls}" style="width:${(i.value/max*100).toFixed(1)}%"></div></div>
+          <div class="bar-val">${fmt(i.value)}</div>
+        </div>`).join("");
+    }
+
+    function renderAll() {
+      if (!rawData) return;
+      const s = rawData.summary || {};
+      const combinedBl = allBacklinksCombined();
+      const liveChecked = Object.values(verifyMap);
+      const liveFound = liveChecked.filter(x => x.status === "live");
+      const liveDf = liveFound.filter(x => x.link_type === "dofollow").length;
+      const latestSnap = (rawData.snapshots || [])[0];
+
+      const scoreVal = s.score !== null && s.score !== undefined ? s.score : null;
+      el("kpiScoreLabel").textContent = `${s.score_type || "Score"} (${rawData.source})`;
+      el("kpiScoreVal").textContent = scoreVal !== null ? String(scoreVal) : (latestSnap?.dr != null ? `${latestSnap.dr}*` : "—");
+      el("kpiScoreSub").textContent = scoreVal !== null
+        ? (s.pr_pos
+            ? `CC PR #${fmt(s.pr_pos)} • ${fmt(s.num_hosts)} hosts`
+            : (s.num_hosts > 0 ? `${fmt(s.num_hosts)} hosts • ${rawData.source}` : `${rawData.source}${s.ur_score != null ? ` • UR ${s.ur_score}` : ""}`))
+        : (latestSnap?.dr != null ? `Snapshot: ${latestSnap.provider}${latestSnap.ur != null ? ` • UR ${latestSnap.ur}` : ""}` : "Import CSV or log snapshot");
+      setRing("ringScore", "ringScoreText", scoreVal ?? latestSnap?.dr ?? null, String(scoreVal ?? latestSnap?.dr ?? "—"));
+
+      el("kpiRefVal").innerHTML = `${fmt(s.referring_domains ?? rawData.total_referring)}${deltaHtml(s.ref_delta_pct)}`;
+      el("kpiRefSub").textContent = `${rawData.domain} • ${rawData.source}`;
+
+      if (s.total_backlinks !== null && s.total_backlinks !== undefined) {
+        el("kpiBlVal").innerHTML = `${fmtC(s.total_backlinks)}${deltaHtml(s.bl_delta_pct)}`;
+        el("kpiBlSub").textContent = s.dofollow_pct !== null ? `${s.dofollow_pct}% dofollow (${rawData.source})` : rawData.source;
+        setRing("ringDf", "ringDfText", s.dofollow_pct, s.dofollow_pct !== null ? `${Math.round(s.dofollow_pct)}%` : "—");
+      } else if (liveFound.length > 0) {
+        const pct = Math.round((liveDf / liveFound.length) * 100);
+        el("kpiBlVal").textContent = `${liveFound.length} live`;
+        el("kpiBlSub").textContent = `${pct}% dofollow (${liveChecked.length} checked of ${fmt(combinedBl.length)})`;
+        setRing("ringDf", "ringDfText", pct, `${pct}%`);
+      } else {
+        el("kpiBlVal").textContent = latestSnap?.total_backlinks != null ? `${fmtC(latestSnap.total_backlinks)}*` : "—";
+        el("kpiBlSub").textContent = latestSnap?.total_backlinks != null
+          ? `Benchmark: ${latestSnap.provider}${latestSnap.dofollow_pct != null ? ` • ${latestSnap.dofollow_pct}% DF` : ""}`
+          : `${fmt(combinedBl.length)} domain rows loaded — verify or import CSV`;
+        setRing("ringDf", "ringDfText", latestSnap?.dofollow_pct ?? null, latestSnap?.dofollow_pct != null ? `${latestSnap.dofollow_pct}%` : "—");
+      }
+
+      el("kpiSrcVal").textContent = `${fmt(rawData.query_ms)} ms`;
+      el("kpiSrcSub").textContent = rawData.source;
+
+      el("tabBlCount").textContent = fmt(combinedBl.length);
+      el("tabDomCount").textContent = fmt((rawData.rows || []).length);
+      el("tabSnapCount").textContent = fmt((rawData.snapshots || []).length);
+
+      el("scaleTitle").textContent = rawData.scale_label || "Domain Scale";
+      el("scaleMeta").textContent = `${fmt((rawData.rows || []).length)} loaded`;
+      renderBars("scaleBars", Object.entries(rawData.scale_buckets || {}).map(([k, v]) => ({ label: k, value: v })));
+      renderBars("tldBars", (rawData.tld_breakdown || []).slice(0, 8).map(t => ({ label: `.${t.tld}`, value: t.count })), "green");
+
+      if (combinedBl.length) {
+        el("overviewPreviewWrap").innerHTML = renderBlTableHtml(combinedBl.slice(0, 10), 0, false);
+      } else {
+        el("overviewPreviewWrap").innerHTML = `<div class="empty-box">No links found for this domain in ${esc(rawData.source)}. Click <strong>+ Import CSV / Snapshot</strong> to load Ahrefs/Semrush/GSC backlinks.</div>`;
+      }
+
+      const info = el("blInfoBanner");
+      if (isDomainGraphMode() && combinedBl.length) {
+        info.className = "inline-info show";
+        info.innerHTML = `Showing all <strong>${fmt(combinedBl.length)}</strong> loaded referring domains from <strong>${esc(rawData.source)}</strong> (domain-level graph). Click <strong>Verify</strong> / <strong>Verify Page 25</strong> for live homepage anchor &amp; DF/NF, <strong>Find Page</strong> for inner pages, or <strong>+ Import CSV / Snapshot</strong> for full page-level Backlinks &amp; UR.`;
+      } else {
+        info.className = "inline-info";
+        info.innerHTML = "";
+      }
+
+      applyBlFilters(false, combinedBl);
+      renderAnchorsTab(combinedBl);
+      renderSnapshotsTab();
+      applyDomFilters(false);
+    }
+
+    function renderBlTableHtml(list, startIndex = 0, showActions = true) {
+      if (!list.length) {
+        return `<div class="empty-box">No rows match the current filter.</div>`;
+      }
+      const domMode = isDomainGraphMode();
+      const firstHeader = domMode ? "Score / Hosts" : "DR / UR";
+      const targetDom = rawData ? rawData.domain : "";
+
+      return `<div class="table-wrap"><table>
+        <thead><tr>
+          <th>#</th>
+          <th>${firstHeader}</th>
+          <th>Referring Page / Domain</th>
+          <th>Anchor &amp; Target URL</th>
+          <th>Type / HTTP</th>
+          <th>Source / Dates</th>
+          ${showActions ? "<th>Action</th>" : ""}
+        </tr></thead>
+        <tbody>${list.map((b, i) => {
+          const scoreCell = domMode
+            ? `<strong>${esc(b.score_type)} ${b.score}</strong><div style="font-size:11px;color:var(--muted);">${fmt(b.num_hosts)} host${b.num_hosts === 1 ? "" : "s"}</div>`
+            : `${b.dr != null ? `<strong>DR ${b.dr}</strong>` : `<span style="color:var(--muted);">—</span>`}${b.ur != null ? `<div style="font-size:11px;color:var(--muted);">UR ${b.ur}</div>` : ""}`;
+
+          let anchorCell;
+          if (!b.is_domain_only) {
+            anchorCell = `<div class="anchor-txt">${esc(b.anchor || "(empty / image)")}</div>${b.url_to ? `<div class="target-txt">${esc(b.url_to)}</div>` : ""}`;
+          } else if (b.link_type === "unchecked") {
+            anchorCell = `<span class="muted-note">Domain-level link — click <strong>Verify</strong> to fetch live anchor &amp; DF/NF</span>`;
+          } else {
+            anchorCell = `<span class="muted-note">${esc(b.note || "No link found on homepage")}</span>`;
+          }
+
+          const gSearch = `https://www.google.com/search?q=${encodeURIComponent(`site:${b.domain_from} "${targetDom}"`)}`;
+          const actionCell = showActions
+            ? (domMode
+                ? `<div class="row-actions">
+                     <button type="button" class="btn-sm" data-bl-verify="${esc(b.domain_from)}" ${isVerifying ? "disabled" : ""}>Verify</button>
+                     <a class="btn-sm" href="${gSearch}" target="_blank" rel="noopener noreferrer">Find Page</a>
+                   </div>`
+                : `<a class="btn-sm" href="${safeUrl(b.url_from)}" target="_blank" rel="noopener noreferrer">Open</a>`)
+            : "";
+
+          return `<tr>
+            <td style="color:var(--muted);">${startIndex + i + 1}</td>
+            <td style="white-space:nowrap;">${scoreCell}</td>
+            <td>
+              <a class="dom-name" href="${safeUrl(b.url_from)}" target="_blank" rel="noopener noreferrer">${esc(b.page_title || b.domain_from)}</a>
+              <div class="dom-sub">${esc(b.url_from)}${b.tld ? ` <span class="tag muted" style="margin-left:4px;">.${esc(b.tld)}</span>` : ""}</div>
+            </td>
+            <td>${anchorCell}</td>
+            <td style="white-space:nowrap;">${linkBadge(b.link_type, b.http_status)}</td>
+            <td style="font-size:11.5px;color:var(--muted);white-space:nowrap;">${esc(b.source)}${b.first_seen ? `<div>${esc(b.first_seen)}</div>` : ""}</td>
+            ${showActions ? `<td>${actionCell}</td>` : ""}
+          </tr>`;
+        }).join("")}
+        </tbody></table></div>`;
+    }
+
+    function applyBlFilters(reset = true, precomputed = null) {
+      if (!rawData) return;
+      const list = precomputed || allBacklinksCombined();
+      const q = el("blFilterInput").value.trim().toLowerCase();
+      const tf = el("blTypeFilter").value;
+      const sort = el("blSortSelect").value;
+
+      blFiltered = list.filter(b => {
+        if (tf === "verified_live" && (b.is_domain_only || !REAL_LINK_TYPES.has(b.link_type))) return false;
+        if (tf === "error" && b.link_type !== "error" && b.link_type !== "unreachable") return false;
+        if (tf && tf !== "verified_live" && tf !== "error" && b.link_type !== tf) return false;
+        if (q) {
+          const hay = `${b.domain_from} ${b.url_from} ${b.page_title} ${b.anchor} ${b.url_to} ${b.note || ""} ${b.tld || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      blFiltered.sort((a, b) => {
+        if (sort === "domain_asc") return a.domain_from.localeCompare(b.domain_from);
+        if (sort === "hosts_desc") return (b.num_hosts || 0) - (a.num_hosts || 0) || (b.score || 0) - (a.score || 0);
+        if (sort === "live_first") {
+          const ra = (!a.is_domain_only && REAL_LINK_TYPES.has(a.link_type)) ? 0 : (a.link_type !== "unchecked" ? 1 : 2);
+          const rb = (!b.is_domain_only && REAL_LINK_TYPES.has(b.link_type)) ? 0 : (b.link_type !== "unchecked" ? 1 : 2);
+          return ra - rb || (b.score || 0) - (a.score || 0);
+        }
+        return (b.score || 0) - (a.score || 0) || (b.num_hosts || 0) - (a.num_hosts || 0) || a.domain_from.localeCompare(b.domain_from);
+      });
+
+      if (reset) blPage = 1;
+      renderBlPage();
+    }
+
+    function renderBlPage() {
+      const total = blFiltered.length;
+      const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      blPage = Math.max(1, Math.min(blPage, pages));
+      const start = (blPage - 1) * PAGE_SIZE;
+      const slice = blFiltered.slice(start, start + PAGE_SIZE);
+
+      el("blTableWrap").innerHTML = renderBlTableHtml(slice, start, true);
+      el("blPagerInfo").textContent = `${fmt(total)} row(s) of ${fmt(allBacklinksCombined().length)} loaded`;
+      el("blPageLabel").textContent = `Page ${blPage} of ${pages}`;
+      el("blPrevBtn").disabled = blPage <= 1;
+      el("blNextBtn").disabled = blPage >= pages;
+      el("blExportBtn").disabled = total === 0;
+      el("blVerifyBtn").disabled = !isDomainGraphMode() || total === 0 || isVerifying;
+
+      el("blTableWrap").querySelectorAll("button[data-bl-verify]").forEach(btn => {
+        btn.addEventListener("click", () => runVerify([btn.dataset.blVerify]));
+      });
+    }
+
+    function renderAnchorsTab(combinedBl) {
+      const amap = {};
+      if (rawData?.anchors_summary?.length) {
+        rawData.anchors_summary.forEach(a => amap[a.text] = a);
+      } else {
+        combinedBl
+          .filter(b => !b.is_domain_only && REAL_LINK_TYPES.has(b.link_type))
+          .forEach(b => {
+            const k = b.anchor || "(empty / image)";
+            if (!amap[k]) amap[k] = { text: k, count: 0, df: 0, nf: 0 };
+            amap[k].count++;
+            if (b.link_type === "dofollow") amap[k].df++;
+            else amap[k].nf++;
+          });
+      }
+      const list = Object.values(amap).sort((a, b) => b.count - a.count);
+      el("tabAncCount").textContent = String(list.length);
+      el("anchorsWrap").innerHTML = list.length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Anchor Text</th><th>Backlinks</th><th>Dofollow</th><th>Other</th></tr></thead>
+          <tbody>${list.slice(0, 100).map(a => `<tr><td><strong>${esc(a.text)}</strong></td><td>${fmt(a.count)}</td><td>${fmt(a.df)}</td><td>${fmt(a.nf)}</td></tr>`).join("")}</tbody>
+        </table></div>` : `<div class="empty-box">Verify pages live or import a backlinks CSV to populate real anchor text data.</div>`;
+    }
+
+    function renderSnapshotsTab() {
+      const snaps = rawData?.snapshots || [];
+      el("snapshotsWrap").innerHTML = snaps.length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Date</th><th>Provider</th><th>DR / UR</th><th>Ref. Dom</th><th>Backlinks</th><th>DF %</th><th></th></tr></thead>
+          <tbody>${snaps.map(s => `
+            <tr>
+              <td>${esc(s.recorded_at)}</td><td><span class="tag blue">${esc(s.provider)}</span></td>
+              <td>${s.dr ?? "—"} / ${s.ur ?? "—"}</td>
+              <td><strong>${s.referring_domains != null ? fmt(s.referring_domains) : "—"}</strong></td>
+              <td><strong>${s.total_backlinks != null ? fmt(s.total_backlinks) : "—"}</strong></td>
+              <td>${s.dofollow_pct != null ? `${s.dofollow_pct}%` : "—"}</td>
+              <td><button type="button" class="btn-sm" data-delsnap="${s.id}">×</button></td>
+            </tr>`).join("")}</tbody>
+        </table></div>` : `<div class="empty-box">No benchmark snapshots saved for ${esc(rawData?.domain || "this site")} yet.</div>`;
+
+      el("snapshotsWrap").querySelectorAll("[data-delsnap]").forEach(b => b.addEventListener("click", async () => {
+        await fetch(`/api/snapshots/${b.dataset.delsnap}`, { method: "DELETE" });
+        runSearch(rawData.domain);
+      }));
+
+      const imps = rawData?.imports_available || [];
+      el("importsWrap").innerHTML = imps.length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Source</th><th>File</th><th>Links</th><th>Ref. Dom</th><th></th></tr></thead>
+          <tbody>${imps.map(im => `
+            <tr>
+              <td><span class="tag green">${esc(im.source_name)}</span></td>
+              <td>${esc(im.filename)}</td>
+              <td>${fmt(im.row_count)}</td><td>${fmt(im.ref_domains)}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="btn-sm" data-loadimp="${im.id}">Load</button>
+                <button type="button" class="btn-sm" data-delimp="${im.id}">×</button>
+              </td>
+            </tr>`).join("")}</tbody>
+        </table></div>` : `<div class="empty-box">No CSV imports uploaded for ${esc(rawData?.domain || "this site")} yet.</div>`;
+
+      el("importsWrap").querySelectorAll("[data-loadimp]").forEach(b => b.addEventListener("click", () => runSearch(rawData.domain, "import", b.dataset.loadimp)));
+      el("importsWrap").querySelectorAll("[data-delimp]").forEach(b => b.addEventListener("click", async () => {
+        await fetch(`/api/imports/${b.dataset.delimp}`, { method: "DELETE" });
+        el("sourceSelect").value = "auto";
+        runSearch(rawData.domain);
+      }));
+    }
+
+    function applyDomFilters(reset = true) {
+      if (!rawData) return;
+      const q = el("domFilterInput").value.trim().toLowerCase();
+      const tld = el("tldFilter").value;
+      const sort = el("sortSelect").value;
+      filteredDoms = (rawData.rows || []).filter(r => {
+        const v = verifyMap[r.domain];
+        if (tld && r.tld !== tld) return false;
+        if (q && !`${r.domain} ${v?.page_title || ""}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      filteredDoms.sort((a, b) => {
+        if (sort === "domain_asc") return a.domain.localeCompare(b.domain);
+        if (sort === "hosts_desc") return (b.backlinks_count ?? b.num_hosts) - (a.backlinks_count ?? a.num_hosts);
+        return b.score - a.score || (b.backlinks_count ?? b.num_hosts) - (a.backlinks_count ?? a.num_hosts);
+      });
+      if (reset) currentPage = 1;
+      renderDomPage();
+    }
+
+    function renderDomPage() {
+      const total = filteredDoms.length;
+      const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      currentPage = Math.max(1, Math.min(currentPage, pages));
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const slice = filteredDoms.slice(start, start + PAGE_SIZE);
+      el("pagerInfo").textContent = `${fmt(total)} domains`;
+      el("pageLabel").textContent = `Page ${currentPage} of ${pages}`;
+      el("prevPageBtn").disabled = currentPage <= 1;
+      el("nextPageBtn").disabled = currentPage >= pages;
+      el("thDomScore").textContent = rawData?.summary?.score_type || "Score";
+      el("thDomVol").textContent = isDomainGraphMode() ? "Hosts" : "Backlinks";
+
+      el("domainsTbody").innerHTML = slice.length ? slice.map((r, i) => {
+        const v = verifyMap[r.domain];
+        return `<tr>
+          <td style="color:var(--muted);">${start+i+1}</td>
+          <td><strong>${r.score}</strong></td>
+          <td><a class="dom-name" href="${safeUrl(v?.verified_url || r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.domain)}</a>${v?.page_title ? `<div class="dom-sub">${esc(v.page_title)}</div>` : ""}</td>
+          <td>${fmt(r.backlinks_count ?? r.num_hosts)}</td>
+          <td><span class="tag muted">.${esc(r.tld)}</span></td>
+          <td>${v ? (v.status === "live" ? linkBadge(v.link_type, v.http_status) : `<span class="tag muted">${esc(v.http_status || "")} ${esc(v.note || v.status).slice(0,22)}</span>`) : `<span class="tag muted">Unchecked</span>`}</td>
+          <td><button type="button" class="btn-sm" data-verify="${esc(r.domain)}" ${isVerifying?"disabled":""}>Verify</button></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="7" style="text-align:center;padding:26px;color:var(--muted);">No matching domains.</td></tr>`;
+
+      el("domainsTbody").querySelectorAll("[data-verify]").forEach(b => b.addEventListener("click", () => runVerify([b.dataset.verify])));
+    }
+
+    async function runSearch(domain, forcedSource = null, importId = null) {
+      el("domainInput").value = domain;
+      el("analyzeBtn").disabled = true; el("analyzeBtn").textContent = "Loading...";
+      if (verifyAbort) verifyAbort.abort();
+      verifyMap = {};
+
+      // Clear stale table filters so previous domain text never hides new rows
+      el("blFilterInput").value = "";
+      el("blTypeFilter").value = "";
+      el("domFilterInput").value = "";
+      el("tldFilter").value = "";
+      blPage = 1;
+      currentPage = 1;
+
+      const src = forcedSource || el("sourceSelect").value;
+      const scope = el("scopeSelect").value;
+      const limit = Number(el("limitSelect").value);
+      let url = `/api/backlinks?domain=${encodeURIComponent(domain)}&limit=${limit}&scope=${encodeURIComponent(scope)}&source=${encodeURIComponent(src)}`;
+      if (importId) url += `&import_id=${encodeURIComponent(importId)}`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) { notice("err", esc(data.detail || "Query failed")); return; }
+        rawData = data;
+        const tlds = [...new Set((data.rows || []).map(r => r.tld).filter(Boolean))].sort();
+        el("tldFilter").innerHTML = `<option value="">All TLDs</option>` + tlds.map(t => `<option value="${esc(t)}">.${esc(t)}</option>`).join("");
+        const hasRows = (data.rows || []).length > 0;
+        ["quickVerifyBtn", "verifyPageBtn", "copyUrlsBtn", "exportServerBtn"].forEach(id => el(id).disabled = !hasRows);
+
+        if (data.mode === "import") {
+          notice("ok", `Showing imported <strong>${esc(data.source)}</strong> data for <strong>${esc(data.domain)}</strong> — ${fmt(data.total_backlinks)} page-level backlinks across ${fmt(data.total_referring)} referring domains.`);
+        } else if (data.mode === "buckets") {
+          notice("ok", `Full 1.66B Common Crawl graph returned <strong>${fmt(data.total_referring)}</strong> referring domains for <strong>${esc(data.domain)}</strong> in ${fmt(data.query_ms)} ms — <strong>${fmt((data.rows || []).length)}</strong> rows loaded into both <strong>Backlinks</strong> and <strong>Referring Domains</strong>.`);
+        } else {
+          notice("ok", `Loaded from <strong>${esc(data.source)}</strong> in ${fmt(data.query_ms)} ms.`);
+        }
+        renderAll();
+      } catch (e) {
+        notice("err", `Error: ${esc(e.message)}`);
+      } finally {
+        el("analyzeBtn").disabled = false; el("analyzeBtn").textContent = "Analyze";
+      }
+    }
+
+    async function runVerify(domains) {
+      if (!rawData || !domains.length || isVerifying) return;
+      isVerifying = true; verifyAbort = new AbortController();
+      el("stopVerifyBtn").style.display = "inline-flex";
+      el("blStopVerifyBtn").style.display = "inline-flex";
+      el("blVerifyBtn").disabled = true;
+      el("verifyPageBtn").disabled = true;
+      el("quickVerifyBtn").disabled = true;
+      let done = 0;
+      try {
+        for (let i = 0; i < domains.length; i += 5) {
+          if (verifyAbort.signal.aborted) break;
+          const chunk = domains.slice(i, i + 5);
+          setVerifyProgress(true, `Checking live HTML (${chunk[0]}...)`, done, domains.length);
+          const res = await fetch("/api/verify", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ target_domain: rawData.domain, domains: chunk }),
+            signal: verifyAbort.signal,
+          });
+          const data = await res.json();
+          (data.results || []).forEach(r => verifyMap[r.domain] = r);
+          done += chunk.length;
+          setVerifyProgress(true, `Checking live HTML...`, Math.min(done, domains.length), domains.length);
+          renderAll();
+        }
+      } catch (e) {
+        if (e.name !== "AbortError") notice("err", esc(e.message));
+      } finally {
+        isVerifying = false;
+        el("stopVerifyBtn").style.display = "none";
+        el("blStopVerifyBtn").style.display = "none";
+        el("verifyPageBtn").disabled = !(rawData?.rows || []).length;
+        el("quickVerifyBtn").disabled = !(rawData?.rows || []).length;
+        setVerifyProgress(false, "", 0, 0);
+        renderBlPage();
+        renderDomPage();
+      }
+    }
+
+    // Bindings
+    el("searchForm").addEventListener("submit", e => { e.preventDefault(); runSearch(el("domainInput").value); });
+    document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => runSearch(c.dataset.dom)));
+
+    ["blFilterInput", "blTypeFilter", "blSortSelect"].forEach(id => {
+      el(id).addEventListener(id === "blFilterInput" ? "input" : "change", () => applyBlFilters(true));
+    });
+    el("blPrevBtn").addEventListener("click", () => { blPage--; renderBlPage(); });
+    el("blNextBtn").addEventListener("click", () => { blPage++; renderBlPage(); });
+
+    ["domFilterInput", "tldFilter", "sortSelect"].forEach(id => {
+      el(id).addEventListener(id === "domFilterInput" ? "input" : "change", () => applyDomFilters(true));
+    });
+    el("prevPageBtn").addEventListener("click", () => { currentPage--; renderDomPage(); });
+    el("nextPageBtn").addEventListener("click", () => { currentPage++; renderDomPage(); });
+
+    el("stopVerifyBtn").addEventListener("click", () => verifyAbort?.abort());
+    el("blStopVerifyBtn").addEventListener("click", () => verifyAbort?.abort());
+
+    el("quickVerifyBtn").addEventListener("click", () => {
+      const batch = (rawData?.rows || []).filter(r => !verifyMap[r.domain]).slice(0, 25).map(r => r.domain);
+      if (batch.length) { switchTab("backlinks"); runVerify(batch); }
+    });
+    el("blVerifyBtn").addEventListener("click", () => {
+      if (!isDomainGraphMode()) return;
+      const start = (blPage - 1) * PAGE_SIZE;
+      const batch = blFiltered.slice(start, start + PAGE_SIZE).filter(b => !verifyMap[b.domain_from]).slice(0, 25).map(b => b.domain_from);
+      if (!batch.length) {
+        notice("ok", "All top 25 unchecked rows on this page are already verified.");
+        return;
+      }
+      runVerify(batch);
+    });
+    el("verifyPageBtn").addEventListener("click", () => {
+      const batch = filteredDoms.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).filter(r => !verifyMap[r.domain]).slice(0, 25).map(r => r.domain);
+      if (batch.length) runVerify(batch);
+    });
+
+    el("copyUrlsBtn").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(filteredDoms.map(r => r.url).join("\n")); el("copyUrlsBtn").textContent = "Copied!"; setTimeout(() => el("copyUrlsBtn").textContent = "Copy URLs", 1200); } catch {}
+    });
+    el("exportServerBtn").addEventListener("click", () => {
+      if (!rawData) return;
+      location.href = `/api/export?domain=${encodeURIComponent(rawData.domain)}&limit=${el("limitSelect").value}&scope=${el("scopeSelect").value}&source=${el("sourceSelect").value}`;
+    });
+    el("blExportBtn").addEventListener("click", () => {
+      if (!blFiltered.length) return;
+      const lines = ["domain_from,url_from,page_title,url_to,anchor,status_or_type,score_or_dr,score_type,ur,num_hosts,tld,http_status,first_seen,source,note"];
+      blFiltered.forEach(b => lines.push([
+        b.domain_from, b.url_from, b.page_title, b.url_to, b.anchor, b.link_type,
+        b.dr ?? b.score ?? "", b.score_type ?? "", b.ur ?? "", b.num_hosts ?? "",
+        b.tld ?? "", b.http_status || "", b.first_seen || "", b.source || "", b.note || ""
+      ].map(csvSafe).join(",")));
+      const u = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
+      const a = document.createElement("a"); a.href = u; a.download = `${rawData.domain.replace(/\./g,"_")}_backlinks.csv`; a.click(); URL.revokeObjectURL(u);
+    });
+
+    loadHealth().then(() => runSearch("rankorra.com"));
+  </script>
+</body>
+</html>
